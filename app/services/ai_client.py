@@ -5,6 +5,12 @@ import json
 class UnsupportedProviderError(Exception):
     pass
 
+
+def _missing_dependency(provider: str, package: str) -> UnsupportedProviderError:
+    return UnsupportedProviderError(
+        f"Provider '{provider}' requires the optional package '{package}', which is not installed in this deployment."
+    )
+
 class AIClient:
     def __init__(self, provider: str, model: str, api_key: str):
         self.provider = provider.lower()
@@ -67,8 +73,11 @@ class AIClient:
         return response.text
 
     async def _mistral_complete(self, system: str, user: str) -> str:
-        from mistralai.async_client import MistralAsyncClient
-        from mistralai.models.chat_completion import ChatMessage
+        try:
+            from mistralai.async_client import MistralAsyncClient
+            from mistralai.models.chat_completion import ChatMessage
+        except ImportError as exc:
+            raise _missing_dependency("mistral", "mistralai") from exc
         client = MistralAsyncClient(api_key=self.api_key)
         response = await client.chat(
             model=self.model,
@@ -80,7 +89,10 @@ class AIClient:
         return response.choices[0].message.content
 
     async def _groq_complete(self, system: str, user: str) -> str:
-        from groq import AsyncGroq
+        try:
+            from groq import AsyncGroq
+        except ImportError as exc:
+            raise _missing_dependency("groq", "groq") from exc
         client = AsyncGroq(api_key=self.api_key)
         response = await client.chat.completions.create(
             model=self.model,

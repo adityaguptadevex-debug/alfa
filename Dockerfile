@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.11-slim
 
 WORKDIR /app
 
@@ -9,15 +9,12 @@ ENV PORT=7860
 ENV RESUME_AI_API_BASE=http://127.0.0.1:8000/api
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libcairo2 \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
     shared-mime-info \
     tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements-space.txt .
+RUN pip install --no-cache-dir -r requirements-space.txt
 
 COPY . .
 
