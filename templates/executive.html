@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{{ resume.full_name }} – Resume</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Garamond', 'Palatino', 'Book Antiqua', serif; font-size: 10.5pt; color: #1a1a1a; line-height: 1.5; }
+  .header { background: linear-gradient(135deg, #1b2838 0%, #2c3e50 100%); color: #fff; padding: 28px 30px; margin: -18mm -16mm 20px -16mm; }
+  .header h1 { font-size: 24pt; font-weight: 400; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 6px; }
+  .header .title-line { font-size: 11pt; color: #a8c4d8; font-style: italic; margin-bottom: 10px; }
+  .header .contact { font-size: 8.5pt; color: #c8d8e4; }
+  .header .contact span + span::before { content: ' | '; margin: 0 4px; }
+  .section { margin-bottom: 16px; }
+  .section-title { font-size: 12pt; font-weight: 400; text-transform: uppercase; letter-spacing: 2px; color: #2c3e50; border-bottom: 2px solid #2c3e50; padding-bottom: 4px; margin-bottom: 10px; }
+  .summary { font-size: 10.5pt; color: #333; border-left: 3px solid #2c3e50; padding-left: 14px; font-style: italic; margin-bottom: 14px; }
+  .exp-entry { margin-bottom: 14px; }
+  .exp-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .exp-role { font-weight: 700; font-size: 11pt; color: #1a1a1a; }
+  .exp-company { font-size: 10.5pt; color: #2c3e50; font-weight: 600; }
+  .exp-dates { font-size: 9pt; color: #777; }
+  .exp-location { font-size: 9pt; color: #999; margin-bottom: 3px; }
+  ul { margin-left: 18px; margin-top: 4px; }
+  li { margin-bottom: 3px; font-size: 10pt; }
+  .skills { font-size: 10pt; color: #333; }
+  .edu-entry { margin-bottom: 6px; }
+  .two-col { columns: 2; column-gap: 30px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>{{ resume.full_name }}</h1>
+  {% if resume.experience %}<div class="title-line">{{ resume.experience[0].title }}</div>{% endif %}
+  <div class="contact">
+    <span>{{ resume.email }}</span>
+    {% if resume.phone %}<span>{{ resume.phone }}</span>{% endif %}
+    {% if resume.linkedin %}<span>{{ resume.linkedin }}</span>{% endif %}
+    {% if resume.github %}<span>{{ resume.github }}</span>{% endif %}
+    {% if resume.portfolio %}<span>{{ resume.portfolio }}</span>{% endif %}
+  </div>
+</div>
+
+{% if resume.summary %}
+<div class="section">
+  <div class="section-title">Executive Summary</div>
+  <p class="summary">{{ resume.summary }}</p>
+</div>
+{% endif %}
+
+{% if resume.experience %}
+<div class="section">
+  <div class="section-title">Professional Experience</div>
+  {% for exp in resume.experience %}
+  <div class="exp-entry">
+    <div class="exp-top">
+      <div><span class="exp-role">{{ exp.title }}</span> – <span class="exp-company">{{ exp.company }}</span></div>
+      <div class="exp-dates">{{ exp.start_date }}{% if exp.end_date %} – {{ exp.end_date }}{% elif exp.is_current %} – Present{% endif %}</div>
+    </div>
+    {% if exp.location %}<div class="exp-location">{{ exp.location }}</div>{% endif %}
+    <ul>{% for bullet in exp.bullets %}<li>{{ bullet }}</li>{% endfor %}</ul>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if resume.skills %}
+<div class="section">
+  <div class="section-title">Core Competencies</div>
+  <p class="skills two-col">{{ resume.skills | join(' · ') }}</p>
+</div>
+{% endif %}
+
+{% if resume.education %}
+<div class="section">
+  <div class="section-title">Education</div>
+  {% for edu in resume.education %}
+  <div class="edu-entry">
+    <strong>{{ edu.degree }} in {{ edu.field }}</strong> – {{ edu.institution }}{% if edu.year %} ({{ edu.year }}){% endif %}{% if edu.gpa %} | GPA: {{ edu.gpa }}{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if resume.certifications %}
+<div class="section">
+  <div class="section-title">Certifications &amp; Honors</div>
+  <ul>{% for cert in resume.certifications %}<li>{{ cert }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if resume.projects %}
+<div class="section">
+  <div class="section-title">Key Projects</div>
+  <ul>{% for proj in resume.projects %}<li>{{ proj }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if resume.languages %}
+<div class="section">
+  <div class="section-title">Languages</div>
+  <p class="skills">{{ resume.languages | join(' · ') }}</p>
+</div>
+{% endif %}
+
+</body>
+</html>
