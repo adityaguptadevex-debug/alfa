@@ -14,6 +14,7 @@ class GenerateRequest(BaseModel):
     skill_name: Optional[str] = None
     skill_content: Optional[str] = None
     output_format: Literal["pdf", "docx"] = "pdf"
+    preserve_formatting: bool = False
     # resume_file is sent as UploadFile, not in JSON body
 
 

@@ -116,6 +116,15 @@ with tab_modify:
         )
         if uploaded_file:
             st.success(f"Uploaded: {uploaded_file.name} ({uploaded_file.size / 1024:.1f} KB)")
+            can_preserve = uploaded_file.name.lower().endswith(".docx") and output_format == "docx"
+            preserve_formatting = st.checkbox(
+                "Preserve original DOCX formatting",
+                value=can_preserve,
+                disabled=not can_preserve,
+                help="Best for DOCX uploads. Keeps the original layout and updates the text in place.",
+            )
+        else:
+            preserve_formatting = False
 
     with col2:
         jd_text = st.text_area(
@@ -147,6 +156,7 @@ with tab_modify:
                         "template": template,
                         "skill_name": skill_style if skill_style != "None" else None,
                         "output_format": output_format,
+                        "preserve_formatting": str(preserve_formatting).lower(),
                     }
                     resp = requests.post(f"{API_BASE}/generate", files=files, data=data, timeout=120)
 

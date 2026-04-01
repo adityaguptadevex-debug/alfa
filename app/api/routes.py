@@ -48,6 +48,7 @@ async def generate_resume(
     skill_name: str = Form(None),
     skill_file: UploadFile = File(None),
     output_format: str = Form("pdf"),
+    preserve_formatting: bool = Form(False),
 ):
     """Modify an existing resume to match a job description."""
     try:
@@ -73,9 +74,18 @@ async def generate_resume(
         )
 
         # 4. Export
-        file_data, filename = ResumeExporter.export(
-            result.resume, format=output_format, template_name=template
-        )
+        input_ext = resume_file.filename.rsplit(".", 1)[-1].lower() if "." in resume_file.filename else ""
+        if preserve_formatting and input_ext == "docx" and output_format == "docx":
+            file_data, filename = ResumeExporter.export_docx_with_preserved_formatting(
+                original_docx=file_bytes,
+                original_resume=resume_data,
+                modified_resume=result.resume,
+                diffs=result.diffs,
+            )
+        else:
+            file_data, filename = ResumeExporter.export(
+                result.resume, format=output_format, template_name=template
+            )
 
         # Encode file as base64 for JSON transport
         file_b64 = base64.b64encode(file_data).decode("utf-8")

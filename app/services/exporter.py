@@ -6,6 +6,8 @@ from typing import Literal
 
 from jinja2 import Environment, FileSystemLoader
 from app.models.resume import ResumeData
+from app.services.docx_preserver import preserve_docx_formatting
+from app.services.transformer import DiffEntry
 
 
 # Resolve templates directory relative to project root
@@ -179,3 +181,20 @@ class ResumeExporter:
             return data, f"{safe_name}_resume.docx"
         else:
             raise ValueError(f"Unsupported format: {format}")
+
+    @staticmethod
+    def export_docx_with_preserved_formatting(
+        original_docx: bytes,
+        original_resume: ResumeData,
+        modified_resume: ResumeData,
+        diffs: list[DiffEntry],
+    ) -> tuple[bytes, str]:
+        """Update the uploaded DOCX in place to preserve its original styling."""
+        data = preserve_docx_formatting(
+            original_docx=original_docx,
+            original_resume=original_resume,
+            modified_resume=modified_resume,
+            diffs=diffs,
+        )
+        safe_name = modified_resume.full_name.replace(" ", "_").lower()
+        return data, f"{safe_name}_resume_preserved.docx"
