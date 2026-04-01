@@ -7,6 +7,7 @@ import base64
 import json
 
 API_BASE = os.getenv("RESUME_AI_API_BASE", "http://127.0.0.1:8000/api").rstrip("/")
+ENABLE_PDF = os.getenv("RESUME_AI_ENABLE_PDF", "true").lower() == "true"
 
 # ── Page Config ──────────────────────────────────────────────────────
 st.set_page_config(
@@ -94,7 +95,8 @@ with st.sidebar:
     template = st.selectbox("Template", ["classic", "modern", "minimal", "executive"])
     skill_style = st.selectbox("Skill Style", ["Professional", "Creative", "Technical", "Executive", "None"], index=0)
     uploaded_skill = st.file_uploader("📎 Custom Skill (.md)", type=["md"], key="skill_upload")
-    output_format = st.radio("Format", ["pdf", "docx"], horizontal=True)
+    format_options = ["pdf", "docx"] if ENABLE_PDF else ["docx"]
+    output_format = st.radio("Format", format_options, horizontal=True)
 
 # ── Main: Mode Tabs ─────────────────────────────────────────────────
 tab_modify, tab_create = st.tabs(["✏️ Modify Existing Resume", "🆕 Create From Scratch"])

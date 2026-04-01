@@ -7,6 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV PORT=7860
 ENV RESUME_AI_API_BASE=http://127.0.0.1:8000/api
+ENV RESUME_AI_ENABLE_PDF=false
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     shared-mime-info \

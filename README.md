@@ -38,6 +38,7 @@ The easiest free deployment target for this repo is a Docker-based Hugging Face 
 3. The included `Dockerfile` and `start.sh` will start FastAPI on port `8000` and Streamlit on the public Space port `7860`.
 4. Add your API keys in the app UI when using it. Keys are not stored by the app.
 5. The Space uses `requirements-space.txt`, a slimmer dependency set for free-hosted builds.
+6. The free-hosted build defaults to `docx` output instead of `pdf` to keep the image lightweight and easier to build.
 
 ## Environment variables
 

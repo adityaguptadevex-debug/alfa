@@ -47,8 +47,13 @@ def export_pdf(resume: ResumeData, template_name: str = "classic") -> bytes:
     except Exception as e:
         # Fallback to xhtml2pdf if WeasyPrint fails (common on Windows without GTK+)
         print(f"WeasyPrint failed, trying xhtml2pdf fallback: {e}")
-        import io
-        from xhtml2pdf import pisa
+        try:
+            import io
+            from xhtml2pdf import pisa
+        except ImportError as exc:
+            raise RuntimeError(
+                "PDF export is unavailable in this deployment. Please use DOCX output."
+            ) from exc
         
         result = io.BytesIO()
         pisa_status = pisa.CreatePDF(html_string, dest=result, encoding='utf-8')
