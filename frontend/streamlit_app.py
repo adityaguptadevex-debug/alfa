@@ -55,12 +55,13 @@ with st.sidebar:
 
     provider = st.selectbox(
         "AI Provider",
-        ["openai", "anthropic", "google", "mistral", "groq"],
+        ["openai", "openrouter", "anthropic", "google", "mistral", "groq"],
         index=0,
     )
 
     model_suggestions = {
         "openai": "gpt-4o",
+        "openrouter": "openai/gpt-4o-mini",
         "anthropic": "claude-sonnet-4-20250514",
         "google": "gemini-1.5-pro",
         "mistral": "mistral-large-latest",

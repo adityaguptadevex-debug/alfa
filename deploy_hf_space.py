@@ -39,12 +39,14 @@ def main() -> int:
     args = parse_args()
     api = HfApi(token=args.token)
 
-    api.create_repo(
-        repo_id=args.repo_id,
-        repo_type="space",
-        exist_ok=True,
-        space_sdk=args.space_sdk,
-    )
+    try:
+        api.repo_info(repo_id=args.repo_id, repo_type="space")
+    except Exception:
+        api.create_repo(
+            repo_id=args.repo_id,
+            repo_type="space",
+            space_sdk=args.space_sdk,
+        )
 
     api.upload_folder(
         repo_id=args.repo_id,

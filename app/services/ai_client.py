@@ -20,6 +20,8 @@ class AIClient:
     async def complete(self, system: str, user: str) -> str:
         if self.provider == "openai":
             return await self._openai_complete(system, user)
+        elif self.provider == "openrouter":
+            return await self._openrouter_complete(system, user)
         elif self.provider == "anthropic":
             return await self._anthropic_complete(system, user)
         elif self.provider == "google":
@@ -41,6 +43,30 @@ class AIClient:
                 {"role": "user", "content": user}
             ],
             response_format={"type": "json_object"} if "json" in system.lower() or "json" in user.lower() else None
+        )
+        return response.choices[0].message.content
+
+    async def _openrouter_complete(self, system: str, user: str) -> str:
+        """Call OpenRouter through its OpenAI-compatible chat API."""
+        from openai import AsyncOpenAI
+
+        client = AsyncOpenAI(
+            api_key=self.api_key,
+            base_url="https://openrouter.ai/api/v1",
+            default_headers={
+                "HTTP-Referer": "https://aditya00732051-alfa.hf.space",
+                "X-OpenRouter-Title": "Resume AI",
+            },
+        )
+        response = await client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            response_format={"type": "json_object"}
+            if "json" in system.lower() or "json" in user.lower()
+            else None,
         )
         return response.choices[0].message.content
 
