@@ -10,6 +10,6 @@ Required skills from JD: {required_skills_json}
 Preferred skills from JD: {preferred_skills_json}
 
 Return a JSON object with:
-- "skills_to_add": list of skills safe to add (max 3, realistic only)
+- "skills_to_add": list of relevant skills safe to add (realistic only)
 - "skills_to_emphasize": list of existing skills to surface prominently
 - "rationale": brief explanation for each addition"""

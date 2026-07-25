@@ -32,10 +32,10 @@ class TransformResult:
 
 
 def compute_change_budget(resume: ResumeData) -> ChangeBudget:
-    """Compute the change budget based on the 90-percent rule."""
+    """Compute change budget with no artificial limits on bullet rewrites or skill additions."""
     total_bullets = sum(len(exp.bullets) for exp in resume.experience)
-    max_rewrites = max(1, int(total_bullets * 0.9))
-    max_skill_adds = 3
+    max_rewrites = max(100, total_bullets)
+    max_skill_adds = 100
     return ChangeBudget(
         max_bullet_rewrites=max_rewrites,
         max_skill_additions=max_skill_adds,
@@ -64,7 +64,7 @@ class ResumeTransformer:
 
         # ── Step 1: Skill alignment ──────────────────────────────────
         skill_result = await self._align_skills(working, job, budget, skill_content=final_skill_content)
-        skills_added = skill_result.get("skills_to_add", [])[:budget.max_skill_additions]
+        skills_added = skill_result.get("skills_to_add", [])
         skills_emphasized = skill_result.get("skills_to_emphasize", [])
 
         for s in skills_added:
@@ -84,8 +84,7 @@ class ResumeTransformer:
         # ── Step 2: Experience enhancement ───────────────────────────
         exp_result = await self._enhance_experience(working, job, budget, skill_content=final_skill_content)
         modified_bullets = exp_result.get("modified_bullets", [])
-        # Enforce budget
-        modified_bullets = modified_bullets[:budget.max_bullet_rewrites]
+
 
         for mod in modified_bullets:
             ri = mod.get("role_index", 0)
@@ -197,7 +196,7 @@ Target job requirements:
         self, resume: ResumeData, job: JobRequirements, budget: ChangeBudget, skill_content: str = ""
     ) -> dict:
         experience_data = [exp.model_dump() for exp in resume.experience]
-        sys_prompt = EXPERIENCE_SYSTEM_PROMPT.format(max_bullets=budget.max_bullet_rewrites)
+        sys_prompt = EXPERIENCE_SYSTEM_PROMPT
         if skill_content:
             sys_prompt += f"\n\n{skill_content}"
 
