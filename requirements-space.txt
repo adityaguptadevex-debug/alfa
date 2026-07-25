@@ -16,4 +16,5 @@ langdetect>=1.0.9
 python-multipart>=0.0.9
 aiofiles>=23.2.1
 httpx>=0.25.0
-
+WeasyPrint>=62.0
+xhtml2pdf>=0.2.16

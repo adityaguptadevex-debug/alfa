@@ -30,3 +30,9 @@ async def root():
         "status": "running",
         "docs": "/docs",
     }
+
+
+@app.get("/health")
+async def health():
+    """Readiness check used by start.sh before launching Streamlit."""
+    return {"status": "ok"}

@@ -7,7 +7,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --timeout-
 python -c "import time, urllib.request; 
 for _ in range(30):
     try:
-        if urllib.request.urlopen('http://127.0.0.1:8000/').getcode() == 200:
+        if urllib.request.urlopen('http://127.0.0.1:8000/health').getcode() == 200:
             print('FastAPI backend is ready!')
             break
     except Exception:

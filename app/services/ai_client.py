@@ -15,7 +15,7 @@ def _missing_dependency(provider: str, package: str) -> UnsupportedProviderError
 
 # Shared Connection Pool configuration for HTTPX AsyncClient
 _HTTPX_LIMITS = httpx.Limits(max_keepalive_connections=30, max_connections=100, keepalive_expiry=60.0)
-_HTTPX_TIMEOUT = httpx.Timeout(90.0, connect=15.0)
+_HTTPX_TIMEOUT = httpx.Timeout(120.0, connect=15.0)
 
 # Global client cache to reuse HTTP connection pools across API calls
 _CLIENT_CACHE: Dict[str, Any] = {}
@@ -39,20 +39,33 @@ class AIClient:
         return f"{self.provider}:{self.api_key}:{base_url or ''}"
 
     async def complete(self, system: str, user: str) -> str:
-        if self.provider == "openai":
-            return await self._openai_complete(system, user)
-        elif self.provider == "openrouter":
-            return await self._openrouter_complete(system, user)
-        elif self.provider == "anthropic":
-            return await self._anthropic_complete(system, user)
-        elif self.provider == "google":
-            return await self._google_complete(system, user)
-        elif self.provider == "mistral":
-            return await self._mistral_complete(system, user)
-        elif self.provider == "groq":
-            return await self._groq_complete(system, user)
-        else:
-            raise UnsupportedProviderError(f"Provider {self.provider} not supported")
+        try:
+            if self.provider == "openai":
+                return await self._openai_complete(system, user)
+            elif self.provider == "openrouter":
+                return await self._openrouter_complete(system, user)
+            elif self.provider == "anthropic":
+                return await self._anthropic_complete(system, user)
+            elif self.provider == "google":
+                return await self._google_complete(system, user)
+            elif self.provider == "mistral":
+                return await self._mistral_complete(system, user)
+            elif self.provider == "groq":
+                return await self._groq_complete(system, user)
+            else:
+                raise UnsupportedProviderError(f"Provider {self.provider} not supported")
+        except httpx.ReadTimeout:
+            raise RuntimeError(
+                f"AI provider '{self.provider}' timed out. The model may be overloaded – try again or use a faster model."
+            )
+        except httpx.ConnectError:
+            raise RuntimeError(
+                f"Could not connect to '{self.provider}' API. Check your network and API key."
+            )
+        except httpx.PoolTimeout:
+            raise RuntimeError(
+                f"Connection pool exhausted for '{self.provider}'. Too many concurrent requests – please retry."
+            )
 
     async def _openai_complete(self, system: str, user: str) -> str:
         cache_key = self._get_cache_key()

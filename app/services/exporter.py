@@ -66,20 +66,92 @@ def export_pdf(resume: ResumeData, template_name: str = "classic") -> bytes:
         return result.getvalue()
 
 
-def export_docx(resume: ResumeData) -> bytes:
-    """Export resume as DOCX bytes using python-docx."""
+def parse_skill_style_overrides(skill_content: str) -> dict:
+    """Extract DOCX style overrides from YAML front-matter in a skill .md file.
+
+    Expected front-matter format:
+    ---
+    font: Arial
+    font_size: 11
+    heading_color: "1B4F72"
+    heading_size: 14
+    margin_inches: 0.75
+    ---
+    # Rest of the skill content (AI guidance)...
+
+    Returns a dict of style overrides (may be empty).
+    """
+    import yaml
+
+    if not skill_content or not skill_content.strip().startswith("---"):
+        return {}
+
+    parts = skill_content.split("---", 2)
+    if len(parts) < 3:
+        return {}
+
+    try:
+        front_matter = yaml.safe_load(parts[1])
+        if isinstance(front_matter, dict):
+            return front_matter
+    except Exception:
+        pass
+    return {}
+
+
+def export_docx(resume: ResumeData, style_overrides: dict = None) -> bytes:
+    """Export resume as DOCX bytes using python-docx.
+
+    Args:
+        resume: The resume data to export.
+        style_overrides: Optional dict with keys like 'font', 'font_size',
+            'heading_color', 'heading_size', 'margin_inches' to customize DOCX output.
+    """
     import io
     from docx import Document
-    from docx.shared import Pt, Inches
+    from docx.shared import Pt, Inches, RGBColor
     from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+    overrides = style_overrides or {}
 
     doc = Document()
 
-    # -- Styles --
+    # -- Page margins --
+    margin_inches = float(overrides.get("margin_inches", os.getenv("RESUME_MARGIN_INCHES", "1.0")))
+    for section in doc.sections:
+        section.top_margin = Inches(margin_inches)
+        section.bottom_margin = Inches(margin_inches)
+        section.left_margin = Inches(margin_inches)
+        section.right_margin = Inches(margin_inches)
+
+    # -- Normal text styles --
     style = doc.styles["Normal"]
     font = style.font
-    font.name = "Calibri"
-    font.size = Pt(10.5)
+    default_font = overrides.get("font", os.getenv("RESUME_FONT", "Calibri"))
+    default_size = float(overrides.get("font_size", os.getenv("RESUME_FONT_SIZE", "10.5")))
+    font.name = default_font
+    font.size = Pt(default_size)
+
+    # -- Heading styles --
+    heading_size = float(overrides.get("heading_size", "14"))
+    heading_color_hex = overrides.get("heading_color", "1B4F72")
+    try:
+        heading_rgb = RGBColor.from_string(heading_color_hex)
+    except Exception:
+        heading_rgb = RGBColor(0x1B, 0x4F, 0x72)
+
+    # Apply heading styles for levels 1 and 2
+    for level in [1, 2]:
+        heading_style_name = f"Heading {level}"
+        if heading_style_name in doc.styles:
+            h_style = doc.styles[heading_style_name]
+            h_font = h_style.font
+            h_font.name = default_font
+            h_font.color.rgb = heading_rgb
+            if level == 1:
+                h_font.size = Pt(heading_size + 4)
+            else:
+                h_font.size = Pt(heading_size)
 
     # -- Header: Name --
     heading = doc.add_heading(resume.full_name, level=1)
@@ -162,6 +234,7 @@ def export_docx(resume: ResumeData) -> bytes:
     return buffer.getvalue()
 
 
+
 class ResumeExporter:
     """High-level export interface."""
 
@@ -170,14 +243,22 @@ class ResumeExporter:
         resume: ResumeData,
         format: Literal["pdf", "docx"] = "pdf",
         template_name: str = "classic",
+        skill_content: str = None,
     ) -> tuple[bytes, str]:
-        """Export resume. Returns (file_bytes, suggested_filename)."""
+        """Export resume. Returns (file_bytes, suggested_filename).
+
+        Args:
+            skill_content: Optional raw content from a .md skill file.
+                If it contains YAML front-matter with DOCX styling keys,
+                those are applied to DOCX output.
+        """
         safe_name = resume.full_name.replace(" ", "_").lower()
         if format == "pdf":
             data = export_pdf(resume, template_name)
             return data, f"{safe_name}_resume.pdf"
         elif format == "docx":
-            data = export_docx(resume)
+            style_overrides = parse_skill_style_overrides(skill_content) if skill_content else None
+            data = export_docx(resume, style_overrides=style_overrides)
             return data, f"{safe_name}_resume.docx"
         else:
             raise ValueError(f"Unsupported format: {format}")

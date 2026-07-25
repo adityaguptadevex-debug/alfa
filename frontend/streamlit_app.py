@@ -183,7 +183,7 @@ with tab_modify:
                         "output_format": output_format,
                         "preserve_formatting": str(preserve_formatting).lower(),
                     }
-                    resp = session.post(f"{API_BASE}/generate", files=files, data=data, timeout=120)
+                    resp = session.post(f"{API_BASE}/generate", files=files, data=data, timeout=180)
 
                     if resp.status_code == 200:
                         result = resp.json()
@@ -230,6 +230,8 @@ with tab_modify:
                         detail = resp.json().get("detail", resp.text)
                         st.error(f"API Error ({resp.status_code}): {detail}")
 
+                except requests.exceptions.ReadTimeout:
+                    st.error("⏱️ The AI provider took too long to respond. Try a faster model or try again.")
                 except requests.exceptions.ConnectionError:
                     st.error("Cannot connect to the API. Make sure FastAPI is running: `uvicorn app.main:app --port 8000`")
                 except Exception as e:
@@ -322,7 +324,7 @@ with tab_create:
                         "output_format": output_format,
                         "user_info": user_info,
                     }
-                    resp = session.post(f"{API_BASE}/create", json=payload, timeout=120)
+                    resp = session.post(f"{API_BASE}/create", json=payload, timeout=180)
 
                     if resp.status_code == 200:
                         result = resp.json()
@@ -344,6 +346,8 @@ with tab_create:
                         detail = resp.json().get("detail", resp.text)
                         st.error(f"API Error ({resp.status_code}): {detail}")
 
+                except requests.exceptions.ReadTimeout:
+                    st.error("⏱️ The AI provider took too long to respond. Try a faster model or try again.")
                 except requests.exceptions.ConnectionError:
                     st.error("Cannot connect to the API. Make sure FastAPI is running: `uvicorn app.main:app --port 8000`")
                 except Exception as e:

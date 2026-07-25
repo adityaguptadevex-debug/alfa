@@ -3,7 +3,7 @@
 import json
 import base64
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from app.api.schemas import (
     CreateRequest,
@@ -84,7 +84,8 @@ async def generate_resume(
             )
         else:
             file_data, filename = ResumeExporter.export(
-                result.resume, format=output_format, template_name=template
+                result.resume, format=output_format, template_name=template,
+                skill_content=skill_content,
             )
 
         # Encode file as base64 for JSON transport
@@ -131,7 +132,8 @@ async def create_resume(req: CreateRequest):
 
         # 3. Export
         file_data, filename = ResumeExporter.export(
-            resume_data, format=req.output_format, template_name=req.template
+            resume_data, format=req.output_format, template_name=req.template,
+            skill_content=req.skill_content,
         )
         file_b64 = base64.b64encode(file_data).decode("utf-8")
 
@@ -141,6 +143,51 @@ async def create_resume(req: CreateRequest):
             filename=filename,
             diffs=[],
             stats={"file_b64": file_b64},
+        )
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error: {str(e)[:300]}")
+
+
+@router.post("/pdf")
+async def generate_pdf_direct(
+    resume_file: UploadFile = File(...),
+    provider: str = Form(...),
+    model: str = Form(...),
+    api_key: str = Form(...),
+    jd_text: str = Form(...),
+    template: str = Form("classic"),
+    skill_name: str = Form(None),
+    skill_file: UploadFile = File(None),
+):
+    """Generate a PDF resume directly, returning a binary PDF download."""
+    try:
+        ai = AIClient(provider=provider, model=model, api_key=api_key)
+
+        file_bytes = await resume_file.read()
+        resume_data = await parse_resume(file_bytes, resume_file.filename, ai)
+        job_requirements = await process_jd(jd_text, ai)
+
+        skill_content = None
+        if skill_file:
+            skill_content = (await skill_file.read()).decode("utf-8")
+
+        transformer = ResumeTransformer(ai)
+        result = await transformer.transform(
+            resume_data, job_requirements, skill_name=skill_name, skill_content=skill_content
+        )
+
+        # Force PDF export
+        pdf_bytes, filename = ResumeExporter.export(
+            result.resume, format="pdf", template_name=template
+        )
+
+        return StreamingResponse(
+            iter([pdf_bytes]),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 
     except ValueError as e:
