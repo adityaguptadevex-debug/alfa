@@ -6,8 +6,32 @@ import requests
 import base64
 import json
 
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
+
 API_BASE = os.getenv("RESUME_AI_API_BASE", "http://127.0.0.1:8000/api").rstrip("/")
 ENABLE_PDF = os.getenv("RESUME_AI_ENABLE_PDF", "true").lower() == "true"
+
+@st.cache_resource
+def get_http_session():
+    s = requests.Session()
+    retries = Retry(
+        total=3,
+        backoff_factor=0.5,
+        status_forcelist=[500, 502, 503, 504],
+        raise_on_status=False
+    )
+    adapter = HTTPAdapter(
+        pool_connections=20,
+        pool_maxsize=50,
+        max_retries=retries
+    )
+    s.mount("http://", adapter)
+    s.mount("https://", adapter)
+    return s
+
+session = get_http_session()
+
 
 # ── Page Config ──────────────────────────────────────────────────────
 st.set_page_config(
@@ -74,7 +98,7 @@ with st.sidebar:
         if api_key:
             with st.spinner("Validating..."):
                 try:
-                    resp = requests.post(
+                    resp = session.post(
                         f"{API_BASE}/validate-key",
                         json={"provider": provider, "model": model, "api_key": api_key},
                         timeout=30,
@@ -159,7 +183,7 @@ with tab_modify:
                         "output_format": output_format,
                         "preserve_formatting": str(preserve_formatting).lower(),
                     }
-                    resp = requests.post(f"{API_BASE}/generate", files=files, data=data, timeout=120)
+                    resp = session.post(f"{API_BASE}/generate", files=files, data=data, timeout=120)
 
                     if resp.status_code == 200:
                         result = resp.json()
@@ -298,7 +322,7 @@ with tab_create:
                         "output_format": output_format,
                         "user_info": user_info,
                     }
-                    resp = requests.post(f"{API_BASE}/create", json=payload, timeout=120)
+                    resp = session.post(f"{API_BASE}/create", json=payload, timeout=120)
 
                     if resp.status_code == 200:
                         result = resp.json()

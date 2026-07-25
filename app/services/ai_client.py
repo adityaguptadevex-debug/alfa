@@ -1,6 +1,7 @@
 import asyncio
-from typing import Optional
+from typing import Optional, Dict, Any
 import json
+import httpx
 
 class UnsupportedProviderError(Exception):
     pass
@@ -11,11 +12,31 @@ def _missing_dependency(provider: str, package: str) -> UnsupportedProviderError
         f"Provider '{provider}' requires the optional package '{package}', which is not installed in this deployment."
     )
 
+
+# Shared Connection Pool configuration for HTTPX AsyncClient
+_HTTPX_LIMITS = httpx.Limits(max_keepalive_connections=30, max_connections=100, keepalive_expiry=60.0)
+_HTTPX_TIMEOUT = httpx.Timeout(90.0, connect=15.0)
+
+# Global client cache to reuse HTTP connection pools across API calls
+_CLIENT_CACHE: Dict[str, Any] = {}
+_SHARED_HTTP_CLIENT: Optional[httpx.AsyncClient] = None
+
+
+def get_shared_httpx_client() -> httpx.AsyncClient:
+    global _SHARED_HTTP_CLIENT
+    if _SHARED_HTTP_CLIENT is None or _SHARED_HTTP_CLIENT.is_closed:
+        _SHARED_HTTP_CLIENT = httpx.AsyncClient(limits=_HTTPX_LIMITS, timeout=_HTTPX_TIMEOUT)
+    return _SHARED_HTTP_CLIENT
+
+
 class AIClient:
     def __init__(self, provider: str, model: str, api_key: str):
         self.provider = provider.lower()
         self.model = model
         self.api_key = api_key
+
+    def _get_cache_key(self, base_url: Optional[str] = None) -> str:
+        return f"{self.provider}:{self.api_key}:{base_url or ''}"
 
     async def complete(self, system: str, user: str) -> str:
         if self.provider == "openai":
@@ -34,8 +55,14 @@ class AIClient:
             raise UnsupportedProviderError(f"Provider {self.provider} not supported")
 
     async def _openai_complete(self, system: str, user: str) -> str:
-        from openai import AsyncOpenAI
-        client = AsyncOpenAI(api_key=self.api_key)
+        cache_key = self._get_cache_key()
+        if cache_key not in _CLIENT_CACHE:
+            from openai import AsyncOpenAI
+            _CLIENT_CACHE[cache_key] = AsyncOpenAI(
+                api_key=self.api_key,
+                http_client=get_shared_httpx_client(),
+            )
+        client = _CLIENT_CACHE[cache_key]
         response = await client.chat.completions.create(
             model=self.model,
             messages=[
@@ -48,16 +75,20 @@ class AIClient:
 
     async def _openrouter_complete(self, system: str, user: str) -> str:
         """Call OpenRouter through its OpenAI-compatible chat API."""
-        from openai import AsyncOpenAI
-
-        client = AsyncOpenAI(
-            api_key=self.api_key,
-            base_url="https://openrouter.ai/api/v1",
-            default_headers={
-                "HTTP-Referer": "https://aditya00732051-alfa.hf.space",
-                "X-OpenRouter-Title": "Resume AI",
-            },
-        )
+        base_url = "https://openrouter.ai/api/v1"
+        cache_key = self._get_cache_key(base_url)
+        if cache_key not in _CLIENT_CACHE:
+            from openai import AsyncOpenAI
+            _CLIENT_CACHE[cache_key] = AsyncOpenAI(
+                api_key=self.api_key,
+                base_url=base_url,
+                default_headers={
+                    "HTTP-Referer": "https://aditya00732051-alfa.hf.space",
+                    "X-OpenRouter-Title": "Resume AI",
+                },
+                http_client=get_shared_httpx_client(),
+            )
+        client = _CLIENT_CACHE[cache_key]
         response = await client.chat.completions.create(
             model=self.model,
             messages=[
@@ -71,8 +102,14 @@ class AIClient:
         return response.choices[0].message.content
 
     async def _anthropic_complete(self, system: str, user: str) -> str:
-        from anthropic import AsyncAnthropic
-        client = AsyncAnthropic(api_key=self.api_key)
+        cache_key = self._get_cache_key()
+        if cache_key not in _CLIENT_CACHE:
+            from anthropic import AsyncAnthropic
+            _CLIENT_CACHE[cache_key] = AsyncAnthropic(
+                api_key=self.api_key,
+                http_client=get_shared_httpx_client(),
+            )
+        client = _CLIENT_CACHE[cache_key]
         response = await client.messages.create(
             model=self.model,
             max_tokens=4000,
@@ -104,7 +141,12 @@ class AIClient:
             from mistralai.models.chat_completion import ChatMessage
         except ImportError as exc:
             raise _missing_dependency("mistral", "mistralai") from exc
-        client = MistralAsyncClient(api_key=self.api_key)
+
+        cache_key = self._get_cache_key()
+        if cache_key not in _CLIENT_CACHE:
+            _CLIENT_CACHE[cache_key] = MistralAsyncClient(api_key=self.api_key)
+        client = _CLIENT_CACHE[cache_key]
+
         response = await client.chat(
             model=self.model,
             messages=[
@@ -119,7 +161,15 @@ class AIClient:
             from groq import AsyncGroq
         except ImportError as exc:
             raise _missing_dependency("groq", "groq") from exc
-        client = AsyncGroq(api_key=self.api_key)
+
+        cache_key = self._get_cache_key()
+        if cache_key not in _CLIENT_CACHE:
+            _CLIENT_CACHE[cache_key] = AsyncGroq(
+                api_key=self.api_key,
+                http_client=get_shared_httpx_client(),
+            )
+        client = _CLIENT_CACHE[cache_key]
+
         response = await client.chat.completions.create(
             model=self.model,
             messages=[
@@ -129,3 +179,4 @@ class AIClient:
             response_format={"type": "json_object"} if "json" in system.lower() or "json" in user.lower() else None
         )
         return response.choices[0].message.content
+
